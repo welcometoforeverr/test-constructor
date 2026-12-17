@@ -47,8 +47,8 @@ def test_parameterized_filters(journal_client) -> None:
     assert "9/10" in experiments.content.decode()
 
 
-def test_missing_records_return_404() -> None:
-    client = Client()
+def test_missing_records_return_404(journal_client) -> None:
+    client = journal_client
     assert client.get("/recipes/9999/").status_code == 404
     assert client.get("/experiments/9999/").status_code == 404
     assert client.get("/recipes/not-a-number/").status_code == 404
