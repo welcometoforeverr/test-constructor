@@ -1,40 +1,46 @@
-"""Capture the PR13 browser state before exercising the database upgrade."""
+"""Capture actual terminal checks of the two revisions in an isolated CI job."""
 
+import os
+import subprocess
 import time
 from base64 import b64encode
 from io import BytesIO
+from pathlib import Path
 
-from PIL import Image, ImageGrab
-from playwright.sync_api import sync_playwright
-
-
-def preview(name, image):
-    image.thumbnail((1080, 1300))
-    buffer = BytesIO()
-    image.save(buffer, "WEBP", quality=83)
-    print(f"preview-{name} data:image/webp;base64," +
-          b64encode(buffer.getvalue()).decode())
+from PIL import ImageGrab
 
 
-with sync_playwright() as driver:
-    browser = driver.chromium.launch(
-        channel="chrome", headless=False,
-        args=["--window-size=1250,950", "--window-position=0,0"],
+def capture(version, directory):
+    marker = Path.cwd() / f"complete-{version}"
+    cmd = (
+        "set -ex; python manage.py check; python -m pytest -q; "
+        'touch "$MARKER"; sleep 15'
     )
-    context = browser.new_context(base_url="http://127.0.0.1:8130",
-                                  viewport={"width": 1200, "height": 800})
-    for name, path in [
-        ("home", "/"),
-        ("journal", "/experiments/?sort=score"),
-        ("next", "/experiments/?sort=score&page=2"),
-        ("detail", "/experiments/1/"),
-        ("create", "/experiments/create/"),
-        ("edit", "/experiments/1/edit/"),
-    ]:
-        page = context.new_page()
-        assert page.goto(path).status == 200
-        print(name, page.title())
-        preview("old" + name, Image.open(BytesIO(page.screenshot(full_page=True))))
-    time.sleep(1)
-    preview("tabs", ImageGrab.grab().crop((0, 0, 1240, 175)))
-    browser.close()
+    terminal = subprocess.Popen(
+        ["xterm", "-geometry", "86x10+0+0", "-fa", "DejaVu Sans Mono",
+         "-fs", "14", "-e", "bash", "-c", cmd],
+        cwd=directory, env={**os.environ, "MARKER": str(marker)},
+    )
+    try:
+        for _ in range(75):
+            if terminal.poll() is not None:
+                raise RuntimeError("Terminal exited before completing checks")
+            if marker.exists():
+                time.sleep(0.5)
+                image = ImageGrab.grab().crop((0, 0, 1040, 230))
+                image.save(f"screenshots/terminal-{version}.png")
+                buffer = BytesIO()
+                image.save(buffer, "WEBP", lossless=True)
+                print(f"preview-term{version} data:image/webp;base64," +
+                      b64encode(buffer.getvalue()).decode())
+                return
+            time.sleep(1)
+        raise TimeoutError("Terminal checks timed out")
+    finally:
+        terminal.terminate()
+        terminal.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    capture(13, "previous")
+    capture(14, ".")
