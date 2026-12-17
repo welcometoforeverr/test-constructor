@@ -15,3 +15,13 @@ def legacy_seed(db):
     from django.core.management import call_command
 
     call_command("import_legacy", verbosity=0)
+
+
+@pytest.fixture
+def journal_client(client, django_user_model):
+    from web_experiments.models import Experiment
+
+    account = django_user_model.objects.create_user(username="cook")
+    Experiment.objects.update(owner=account)
+    client.force_login(account)
+    return client

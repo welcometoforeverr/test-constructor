@@ -13,3 +13,5 @@ db.sqlite3
 .coverage
 
 media/
+
+sent_emails/

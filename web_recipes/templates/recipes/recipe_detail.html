@@ -9,7 +9,9 @@
     {% if recipe.image %}
     <img class="img-fluid rounded my-3" style="max-height: 420px" src="{{ recipe.image.url }}" alt="{{ recipe.name }}">
     {% endif %}
+    {% if can_manage_catalog %}
     <p><a class="btn btn-outline-dark" href="{% url 'recipes:edit' recipe.id %}">Редактировать рецепт</a></p>
+    {% endif %}
     <dl class="detail-grid mt-4">
         <div><dt>ID</dt><dd>{{ recipe.id }}</dd></div>
         <div><dt>Экспериментов</dt>

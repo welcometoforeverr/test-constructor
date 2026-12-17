@@ -4,7 +4,7 @@ from django import forms
 from django.utils import timezone
 
 from web_recipes.models import Recipe
-from .models import Experiment, User
+from .models import Experiment
 from .queries import SORTS
 
 
@@ -23,9 +23,6 @@ class ExperimentFilterForm(forms.Form):
     )
     recipe = forms.ModelChoiceField(
         queryset=Recipe.objects.all(), required=False, label="Рецепт"
-    )
-    user = forms.ModelChoiceField(
-        queryset=User.objects.all(), required=False, label="Участник"
     )
     date = forms.DateField(
         required=False, label="Дата", widget=forms.DateInput(attrs={"type": "date"})
@@ -57,11 +54,10 @@ class ExperimentForm(forms.ModelForm):
     class Meta:
         model = Experiment
         fields = (
-            "user", "recipe", "change_description", "temperature",
+            "recipe", "change_description", "temperature",
             "duration_minutes", "experiment_date",
         )
         widgets = {
-            "user": forms.Select(attrs={"class": "form-select"}),
             "recipe": forms.Select(attrs={"class": "form-select"}),
             "change_description": forms.Textarea(
                 attrs={"class": "form-control", "rows": 3}

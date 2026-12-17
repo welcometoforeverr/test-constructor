@@ -1,5 +1,6 @@
 """Recipe pages using migrated models and ORM aggregation."""
 
+from django.contrib.auth.decorators import login_required, permission_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
@@ -58,6 +59,8 @@ def recipe_slug_detail(request, slug):
     )
 
 
+@login_required
+@permission_required("web_experiments.manage_catalog", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def recipe_create(request):
     form = RecipeForm(
@@ -72,6 +75,8 @@ def recipe_create(request):
     )
 
 
+@login_required
+@permission_required("web_experiments.manage_catalog", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def recipe_edit(request, recipe_id):
     recipe = get_object_or_404(Recipe, pk=recipe_id)

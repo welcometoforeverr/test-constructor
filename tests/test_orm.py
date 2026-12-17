@@ -96,7 +96,8 @@ def test_relationships_protect_and_cascade(legacy_seed):
     assert not delete_saved_experiment(9999)
 
 
-def test_cancel_updates_status_and_filters(legacy_seed, client):
+def test_cancel_updates_status_and_filters(legacy_seed, journal_client):
+    client = journal_client
     item = Experiment.objects.get(pk=1)
     item.cancel()
     item.refresh_from_db()
@@ -166,15 +167,18 @@ def test_related_objects_use_one_query(legacy_seed, django_assert_num_queries):
         {"q": "' OR 1=1 --", "page": "99999999999999999"},
     ],
 )
-def test_invalid_parameters_are_safe(legacy_seed, client, params):
+def test_invalid_parameters_are_safe(legacy_seed, journal_client, params):
+    client = journal_client
     assert client.get("/experiments/", params).status_code == 200
     assert Recipe.objects.count() == 2
 
 
-def test_pagination_preserves_all_filters(legacy_seed, client):
+def test_pagination_preserves_all_filters(legacy_seed, journal_client):
+    client = journal_client
     recipe, user = Recipe.objects.get(pk=1), User.objects.get(pk=1)
     for _ in range(11):
         create_attempt(recipe, user)
+    Experiment.objects.update(owner=client.session["_auth_user_id"])
     params = {
         "recipe": recipe.pk,
         "date": "2026-11-02",
@@ -197,7 +201,8 @@ def test_pagination_preserves_all_filters(legacy_seed, client):
     assert last.number == 3 and len(last) == 1
 
 
-def test_empty_database_pages(client):
+def test_empty_database_pages(journal_client):
+    client = journal_client
     for path in [
         "/",
         "/recipes/",

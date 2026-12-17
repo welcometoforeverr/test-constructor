@@ -126,15 +126,15 @@ def http_smoke() -> None:
                 ("/recipes/", 200, "Шоколадный кекс"),
                 ("/recipes/1/", 200, "Шоколадный кекс"),
                 ("/recipes/categories/", 200, "Рецепты по категориям"),
-                ("/experiments/", 200, "Эксперименты"),
-                ("/experiments/1/", 200, "Калугин Никита"),
+                ("/experiments/", 200, "Войти"),
+                ("/experiments/1/", 200, "Войти"),
                 ("/experiments/statistics/", 200, "Статистика"),
                 ("/recipes/?q=кекс", 200, "Шоколадный кекс"),
                 ("/recipes/?q=небывает", 200, "ничего не найдено"),
-                ("/experiments/?min_score=8", 200, "Шоколадный кекс"),
-                ("/experiments/?min_score=abc", 200, "Шоколадный кекс"),
+                ("/experiments/?min_score=8", 200, "Войти"),
+                ("/experiments/?min_score=abc", 200, "Войти"),
                 ("/recipes/9999/", 404, "не найден"),
-                ("/experiments/9999/", 404, "не найден"),
+                ("/experiments/9999/", 200, "Войти"),
                 ("/static/homepage/css/style.css", 200, "--accent"),
                 ("/static/homepage/js/main.js", 200, "contrast-toggle"),
                 ("/static/homepage/img/logo.svg", 200, "<svg"),
@@ -145,7 +145,12 @@ def http_smoke() -> None:
             console_smoke(db_path)
             assert_http(base, "/recipes/?q=Борщ", 200, "Борщ")
             assert_http(base, "/recipes/3/", 200, "Борщ")
-            assert_http(base, "/experiments/", 200, "Добавил специи")
+            assert_http(base, "/experiments/", 200, "Войти")
+            with closing(sqlite3.connect(db_path)) as db:
+                assert db.execute(
+                    "SELECT owner_id FROM experiments WHERE change_description = ?",
+                    ("Добавил специи",),
+                ).fetchone() == (None,)
             print("PASS: console updates are visible on running site", flush=True)
         finally:
             server.terminate()

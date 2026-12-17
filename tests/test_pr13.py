@@ -15,7 +15,8 @@ def test_generic_routes(path, base):
     assert issubclass(resolve(path).func.view_class, base)
 
 
-def test_filtered_context(legacy_seed, client):
+def test_filtered_context(legacy_seed, journal_client):
+    client = journal_client
     response = client.get("/experiments/?min_score=10")
     assert response.context["active_count"] == 0
     assert response.context["page_obj"].paginator.per_page == 5

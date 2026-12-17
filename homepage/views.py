@@ -11,5 +11,8 @@ class HomeView(DataMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context.update(dashboard_stats())
-        context["latest"] = experiment_catalog({})[:3]
+        if self.request.user.is_authenticated:
+            context["latest"] = experiment_catalog({}).filter(
+                owner=self.request.user
+            )[:3]
         return context

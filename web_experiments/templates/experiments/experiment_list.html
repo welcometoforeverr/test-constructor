@@ -5,7 +5,7 @@
     <div class="eyebrow">ЖУРНАЛ ЭКСПЕРИМЕНТОВ</div>
     <h1>Эксперименты</h1>
     <a class="btn btn-primary mb-3" href="{% url 'experiments:create' %}">Новый эксперимент</a>
-    <p>Найдите нужный опыт по рецепту, автору, дате и результату.</p>
+    <p>Найдите нужный опыт по рецепту, дате и результату.</p>
 </div>
 <p>Действующих опытов в выборке: {{ active_count }}</p>
 <form class="filter-form mb-4" method="get" action="{% url 'experiments:list' %}">

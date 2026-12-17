@@ -24,9 +24,10 @@
     <div class="stat-card"><span>Средняя оценка</span>
         <strong>{{ average_score|default:"—" }}</strong></div>
 </section>
+{% if user.is_authenticated %}
 <section class="mt-5">
     <div class="section-heading">
-        <h2>Последние эксперименты</h2>
+        <h2>Мои последние эксперименты</h2>
         <a href="{% url 'experiments:list' %}">Все записи →</a>
     </div>
     <div class="row g-3">
@@ -46,4 +47,5 @@
         {% endfor %}
     </div>
 </section>
+{% endif %}
 {% endblock %}

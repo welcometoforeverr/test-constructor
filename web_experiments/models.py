@@ -1,5 +1,6 @@
 """ORM entities, reusable querysets and localized names."""
 
+from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models
 from django.utils import timezone
@@ -40,6 +41,10 @@ class ExperimentQuerySet(models.QuerySet):
 
 class Experiment(models.Model):
     objects = ExperimentQuerySet.as_manager()
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="experiments",
+        null=True, blank=True, verbose_name="Владелец",
+    )
     user = models.ForeignKey(
         User, on_delete=models.PROTECT, related_name="experiments",
         verbose_name="Участник",
@@ -59,6 +64,7 @@ class Experiment(models.Model):
     is_cancelled = models.BooleanField("Отменён", default=False)
 
     class Meta:
+        permissions = [("manage_catalog", "Управление каталогом рецептов")]
         db_table = "experiments"
         ordering = ["-experiment_date", "-id"]
         verbose_name = "Эксперимент"

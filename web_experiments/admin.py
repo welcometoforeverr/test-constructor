@@ -40,12 +40,13 @@ class UserAdmin(admin.ModelAdmin):
 
 @admin.register(Experiment)
 class ExperimentAdmin(admin.ModelAdmin):
-    list_display = ("id", "recipe", "user", "experiment_date", "is_cancelled", "status")
+    list_display = ("id", "recipe", "owner", "experiment_date",
+                    "is_cancelled", "status")
     list_display_links = ("id", "recipe")
     search_fields = ("recipe__name", "user__name", "change_description")
     list_filter = ("is_cancelled", "experiment_date", "recipe", "user")
     ordering = ("-experiment_date", "-id")
-    list_select_related = ("recipe", "user", "result")
+    list_select_related = ("recipe", "user", "owner", "result")
     inlines = [ResultInline]
     list_per_page = 20
 

@@ -9,14 +9,13 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "culinary_site.settings")
 
 import django  # noqa: E402
 from django.contrib.staticfiles import finders  # noqa: E402
-from django.test import Client  # noqa: E402
 from django.urls import reverse  # noqa: E402
 
 django.setup()
 
 
-def test_main_sqlite_pages() -> None:
-    client = Client()
+def test_main_sqlite_pages(journal_client) -> None:
+    client = journal_client
     paths = [
         "/",
         "/recipes/",
@@ -28,8 +27,8 @@ def test_main_sqlite_pages() -> None:
         assert client.get(path).status_code == 200
 
 
-def test_detail_pages_and_joined_data() -> None:
-    client = Client()
+def test_detail_pages_and_joined_data(journal_client) -> None:
+    client = journal_client
     recipe = client.get("/recipes/1/")
     experiment = client.get("/experiments/1/")
     assert recipe.status_code == 200
@@ -38,8 +37,8 @@ def test_detail_pages_and_joined_data() -> None:
     assert "Калугин Никита" in experiment.content.decode()
 
 
-def test_parameterized_filters() -> None:
-    client = Client()
+def test_parameterized_filters(journal_client) -> None:
+    client = journal_client
     recipes = client.get("/recipes/?q=кекс&category=Выпечка")
     experiments = client.get("/experiments/?min_score=8")
     assert recipes.status_code == 200

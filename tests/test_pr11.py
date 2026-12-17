@@ -3,6 +3,7 @@
 from io import BytesIO
 
 import pytest
+from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.utils import timezone
@@ -27,7 +28,8 @@ def experiment_data(**changes):
     }
 
 
-def test_experiment_create_edit_cancel(legacy_seed, client):
+def test_experiment_create_edit_cancel(legacy_seed, journal_client):
+    client = journal_client
     assert client.get("/experiments/create/").status_code == 200
     response = client.post("/experiments/create/", experiment_data())
     assert response.status_code == 302
@@ -58,7 +60,8 @@ def test_experiment_create_edit_cancel(legacy_seed, client):
     {"recipe": 999999},
     {"change_description": "   "},
 ])
-def test_invalid_form_not_saved(legacy_seed, client, changes):
+def test_invalid_form_not_saved(legacy_seed, journal_client, changes):
+    client = journal_client
     count = Experiment.objects.count()
     response = client.post("/experiments/create/", experiment_data(**changes))
     assert response.status_code == 200
@@ -66,7 +69,10 @@ def test_invalid_form_not_saved(legacy_seed, client, changes):
     assert Experiment.objects.count() == count
 
 
-def test_recipe_image_create_and_edit(legacy_seed, client, settings, tmp_path):
+def test_recipe_image_create_and_edit(legacy_seed, journal_client, settings, tmp_path):
+    client = journal_client
+    group = Group.objects.get(name="Менеджеры каталога")
+    group.user_set.add(client.session["_auth_user_id"])
     settings.MEDIA_ROOT = tmp_path
     buffer = BytesIO()
     Image.new("RGB", (24, 24)).save(buffer, format="PNG")

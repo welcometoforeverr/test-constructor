@@ -1,3 +1,8 @@
+from uuid import uuid4
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -7,11 +12,11 @@ from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from culinary_site.utils import DataMixin
 from .forms import ExperimentFilterForm, ExperimentForm
-from .models import Experiment, ExperimentResult
+from .models import Experiment, ExperimentResult, User
 from .queries import experiment_catalog, experiment_statistics
 
 
-class ExperimentListView(DataMixin, ListView):
+class ExperimentListView(LoginRequiredMixin, DataMixin, ListView):
     model = Experiment
     template_name = "experiments/experiment_list.html"
     context_object_name = "experiments"
@@ -21,7 +26,9 @@ class ExperimentListView(DataMixin, ListView):
     def get_queryset(self):
         self.filter_form = ExperimentFilterForm(self.request.GET)
         self.filter_form.is_valid()
-        return experiment_catalog(self.filter_form.cleaned_data)
+        return experiment_catalog(self.filter_form.cleaned_data).filter(
+            owner=self.request.user
+        )
 
     def paginate_queryset(self, queryset, page_size):
         # Keep PR9 behaviour for invalid and out-of-range page numbers.
@@ -36,14 +43,14 @@ class ExperimentListView(DataMixin, ListView):
         return context
 
 
-class ExperimentDetailView(DataMixin, DetailView):
+class ExperimentDetailView(LoginRequiredMixin, DataMixin, DetailView):
     model = Experiment
     template_name = "experiments/experiment_detail.html"
     context_object_name = "experiment"
     pk_url_kwarg = "experiment_id"
 
     def get_queryset(self):
-        return Experiment.objects.with_details()
+        return Experiment.objects.with_details().filter(owner=self.request.user)
 
     def get_mixin_context(self, **kwargs):
         return super().get_mixin_context(page_title=str(self.object))
@@ -84,7 +91,7 @@ def save_experiment_form(form):
     return experiment
 
 
-class ExperimentFormMixin(DataMixin):
+class ExperimentFormMixin(LoginRequiredMixin, DataMixin):
     model = Experiment
     form_class = ExperimentForm
     template_name = "includes/edit_form.html"
@@ -105,16 +112,33 @@ class ExperimentFormMixin(DataMixin):
 class ExperimentCreateView(ExperimentFormMixin, CreateView):
     title_page = "Новый эксперимент"
 
+    @transaction.atomic
+    def form_valid(self, form):
+        owner = self.request.user
+        account = get_user_model().objects.select_for_update().get(pk=owner.pk)
+        form.instance.owner = owner
+        if not account.participant_id:
+            # Console participants are not credentials. Never claim one by email.
+            account.participant = User.objects.create(
+                name=str(owner), email=f"{uuid4().hex}@example.invalid"
+            )
+            account.save(update_fields=["participant"])
+        form.instance.user = account.participant
+        return super().form_valid(form)
+
 
 class ExperimentUpdateView(ExperimentFormMixin, UpdateView):
     title_page = "Редактировать эксперимент"
 
     def get_queryset(self):
-        return Experiment.objects.with_details()
+        return Experiment.objects.with_details().filter(owner=self.request.user)
 
 
+@login_required
 @require_POST
 def experiment_cancel(request, experiment_id):
-    experiment = get_object_or_404(Experiment, pk=experiment_id)
+    experiment = get_object_or_404(
+        Experiment, pk=experiment_id, owner=request.user
+    )
     experiment.cancel()
     return redirect("experiments:detail", experiment_id=experiment.pk)
