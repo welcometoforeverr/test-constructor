@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Эксперимент №{{ experiment.id }} — CulinaryLab{% endblock %}
+{% block title %}{{ page_title }} — CulinaryLab{% endblock %}
 {% block content %}
 {% if experiment %}
 <a class="back-link" href="{% url 'experiments:list' %}">← Все эксперименты</a>

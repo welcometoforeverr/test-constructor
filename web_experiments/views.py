@@ -1,48 +1,59 @@
-"""Search, filtering, ordering and pagination of ORM objects."""
-
-from django.core.paginator import Paginator
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_http_methods, require_POST
+from django.urls import reverse
+from django.views.decorators.http import require_POST
+from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
+from culinary_site.utils import DataMixin
 from .forms import ExperimentFilterForm, ExperimentForm
 from .models import Experiment, ExperimentResult
 from .queries import experiment_catalog, experiment_statistics
 
 
-def experiment_list(request):
-    form = ExperimentFilterForm(request.GET)
-    form.is_valid()
-    # Valid fields remain usable even if another field has an input error.
-    experiments = experiment_catalog(form.cleaned_data)
-    page = Paginator(experiments, 5).get_page(request.GET.get("page"))
-    return render(
-        request,
-        "experiments/experiment_list.html",
-        {
-            "page_title": "Эксперименты",
-            "experiments": page,
-            "page_obj": page,
-            "filter_form": form,
-        },
-    )
+class ExperimentListView(DataMixin, ListView):
+    model = Experiment
+    template_name = "experiments/experiment_list.html"
+    context_object_name = "experiments"
+    title_page = "Эксперименты"
+    allow_empty = True
+
+    def get_queryset(self):
+        self.filter_form = ExperimentFilterForm(self.request.GET)
+        self.filter_form.is_valid()
+        return experiment_catalog(self.filter_form.cleaned_data)
+
+    def paginate_queryset(self, queryset, page_size):
+        # Keep PR9 behaviour for invalid and out-of-range page numbers.
+        paginator = self.get_paginator(queryset, page_size)
+        page = paginator.get_page(self.request.GET.get("page"))
+        return paginator, page, page.object_list, page.has_other_pages()
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["filter_form"] = self.filter_form
+        context["active_count"] = self.object_list.active().count()
+        return context
 
 
-def experiment_detail(request, experiment_id):
-    experiment = (
-        Experiment.objects.with_details()
-        .filter(pk=experiment_id)
-        .first()
-    )
-    return render(
-        request,
-        "experiments/experiment_detail.html",
-        {
-            "page_title": "Эксперимент",
-            "experiment": experiment,
-        },
-        status=404 if experiment is None else 200,
-    )
+class ExperimentDetailView(DataMixin, DetailView):
+    model = Experiment
+    template_name = "experiments/experiment_detail.html"
+    context_object_name = "experiment"
+    pk_url_kwarg = "experiment_id"
+
+    def get_queryset(self):
+        return Experiment.objects.with_details()
+
+    def get_mixin_context(self, **kwargs):
+        return super().get_mixin_context(page_title=str(self.object))
+
+    def get(self, request, *args, **kwargs):
+        try:
+            return super().get(request, *args, **kwargs)
+        except Http404:
+            return render(request, self.template_name,
+                          {"page_title": "Эксперимент не найден"}, status=404)
 
 
 def statistics(request):
@@ -73,32 +84,33 @@ def save_experiment_form(form):
     return experiment
 
 
-@require_http_methods(["GET", "POST"])
-def experiment_create(request):
-    form = ExperimentForm(request.POST if request.method == "POST" else None)
-    if request.method == "POST" and form.is_valid():
-        experiment = save_experiment_form(form)
-        return redirect("experiments:detail", experiment_id=experiment.pk)
-    return render(
-        request, "includes/edit_form.html",
-        {"form": form, "heading": "Новый эксперимент", "back_url": "experiments:list"},
-    )
+class ExperimentFormMixin(DataMixin):
+    model = Experiment
+    form_class = ExperimentForm
+    template_name = "includes/edit_form.html"
+    extra_context = {"back_url": "experiments:list"}
+    pk_url_kwarg = "experiment_id"
+
+    def get_mixin_context(self, **kwargs):
+        return super().get_mixin_context(heading=self.title_page)
+
+    def form_valid(self, form):
+        self.object = save_experiment_form(form)
+        return redirect(self.get_success_url())
+
+    def get_success_url(self):
+        return reverse("experiments:detail", args=[self.object.pk])
 
 
-@require_http_methods(["GET", "POST"])
-def experiment_edit(request, experiment_id):
-    experiment = get_object_or_404(Experiment.objects.with_details(), pk=experiment_id)
-    form = ExperimentForm(
-        request.POST if request.method == "POST" else None, instance=experiment
-    )
-    if request.method == "POST" and form.is_valid():
-        experiment = save_experiment_form(form)
-        return redirect("experiments:detail", experiment_id=experiment.pk)
-    return render(
-        request, "includes/edit_form.html",
-        {"form": form, "heading": "Редактировать эксперимент",
-         "back_url": "experiments:list"},
-    )
+class ExperimentCreateView(ExperimentFormMixin, CreateView):
+    title_page = "Новый эксперимент"
+
+
+class ExperimentUpdateView(ExperimentFormMixin, UpdateView):
+    title_page = "Редактировать эксперимент"
+
+    def get_queryset(self):
+        return Experiment.objects.with_details()
 
 
 @require_POST

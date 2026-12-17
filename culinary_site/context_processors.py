@@ -2,4 +2,4 @@
 
 
 def project_info(request):
-    return {"project_stage": "ПР11 · Django Forms"}
+    return {"project_stage": "ПР13 · Представления"}

@@ -1,17 +1,15 @@
-"""Home page with ORM counters and a limited recent selection."""
+from django.views.generic import TemplateView
 
-from django.shortcuts import render
-
+from culinary_site.utils import DataMixin
 from web_experiments.queries import dashboard_stats, experiment_catalog
 
 
-def index(request):
-    return render(
-        request,
-        "homepage/index.html",
-        {
-            "page_title": "Главная",
-            **dashboard_stats(),
-            "latest": experiment_catalog({})[:3],
-        },
-    )
+class HomeView(DataMixin, TemplateView):
+    template_name = "homepage/index.html"
+    title_page = "Главная"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(dashboard_stats())
+        context["latest"] = experiment_catalog({})[:3]
+        return context

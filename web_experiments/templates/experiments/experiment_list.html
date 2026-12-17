@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Эксперименты — CulinaryLab{% endblock %}
+{% block title %}{{ page_title }} — CulinaryLab{% endblock %}
 {% block content %}
 <div class="page-intro">
     <div class="eyebrow">ЖУРНАЛ ЭКСПЕРИМЕНТОВ</div>
@@ -7,6 +7,7 @@
     <a class="btn btn-primary mb-3" href="{% url 'experiments:create' %}">Новый эксперимент</a>
     <p>Найдите нужный опыт по рецепту, автору, дате и результату.</p>
 </div>
+<p>Действующих опытов в выборке: {{ active_count }}</p>
 <form class="filter-form mb-4" method="get" action="{% url 'experiments:list' %}">
     {% for field in filter_form %}
     <div class="filter-field">
