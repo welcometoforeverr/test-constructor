@@ -42,3 +42,33 @@ jobs:
           name: culinary-screenshots
           path: screenshots/*.png
           retention-days: 7
+      - uses: actions/checkout@v4
+        with:
+          ref: 9a261a9571e7a9981adc84f3d7b6fbdbe8fe985d
+          path: previous
+          persist-credentials: false
+      - name: Verify upgrade from PR13
+        env:
+          CULINARY_DB_PATH: ${{ runner.temp }}/upgrade.sqlite3
+        run: |
+          cd previous
+          python manage.py migrate --noinput
+          python manage.py import_legacy
+          python manage.py shell <<'PY'
+          from web_experiments.models import Experiment, ExperimentResult
+          item = Experiment.objects.get(pk=1)
+          for change in ["Ваниль", "Какао", "Мёд", "Орехи", "Корица"]:
+              item.pk = None
+              item.change_description = change
+              item.save()
+              ExperimentResult.objects.create(experiment=item, taste_score=8, status=ExperimentResult.Outcome.SUCCESS)
+          PY
+          python manage.py runserver 127.0.0.1:8130 --noreload >/tmp/pr13.log 2>&1 &
+          server=$!
+          sleep 2
+          xvfb-run -a python ../scripts/check_upgrade.py
+          kill "$server"
+          cd ..
+          python manage.py migrate users 0001 --fake-initial --skip-checks --settings=culinary_site.upgrade_settings
+          python manage.py migrate --noinput
+          python manage.py shell -c "from web_experiments.models import Experiment; assert Experiment.objects.filter(owner=None).count() == 6"

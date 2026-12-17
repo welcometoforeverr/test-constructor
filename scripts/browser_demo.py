@@ -2,12 +2,9 @@
 
 import os
 import secrets
-from base64 import b64encode
-from io import BytesIO
 from pathlib import Path
 
 from django.contrib.auth.models import Group
-from PIL import Image
 from playwright.sync_api import sync_playwright
 
 from users.models import User
@@ -27,14 +24,7 @@ def snap(name, path=None):
     if path:
         page.goto(path)
     print(name, page.title(), page.url)
-    raw = page.screenshot(path=output / f"{name}.png", full_page=True)
-    # Compact preview for the coursework report; originals stay in the artifact.
-    preview = Image.open(BytesIO(raw))
-    preview.thumbnail((900, 1100))
-    buffer = BytesIO()
-    preview.save(buffer, "WEBP", quality=78)
-    print(f"preview-{name} data:image/webp;base64," +
-          b64encode(buffer.getvalue()).decode())
+    page.screenshot(path=output / f"{name}.png", full_page=True)
 
 
 def fill(**fields):
