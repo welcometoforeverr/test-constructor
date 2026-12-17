@@ -11,7 +11,6 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 from users.models import User
-from web_experiments.models import Experiment, ExperimentResult
 
 if os.getenv("GITHUB_ACTIONS") != "true" or User.objects.exists():
     raise RuntimeError("Run only in CI on a fresh database")
@@ -66,17 +65,18 @@ with sync_playwright() as driver:
     fill(change_description="Уменьшил количество сахара", temperature=180,
          duration_minutes=25, experiment_date="2026-10-10", taste_score=9)
     submit()
-    item = Experiment.objects.get(owner__username="demo_chef")
-    detail = f"/experiments/{item.pk}/"
-    snap("detail", detail)
+    page.wait_for_url("**/experiments/*/")
+    detail = page.url
+    assert not detail.endswith("/create/")
+    snap("detail")
     snap("edit", detail + "edit/")
     for change in ["Корица", "Ваниль", "Какао", "Мёд", "Орехи"]:
-        item.pk = None
-        item.change_description = change
-        item.save()
-        ExperimentResult.objects.create(
-            experiment=item, taste_score=8, status=ExperimentResult.Outcome.SUCCESS
-        )
+        page.goto("/experiments/create/")
+        page.locator('select[name="recipe"]').select_option("1")
+        fill(change_description=change, temperature=170, duration_minutes=25,
+             experiment_date="2026-10-10", taste_score=8)
+        submit()
+        assert not page.url.endswith("/create/")
     snap("home", "/")
     snap("journal", "/experiments/?status=active&sort=score")
     page.get_by_text("Вперёд →").click()
@@ -94,10 +94,13 @@ with sync_playwright() as driver:
     submit()
     assert list(Path("sent_emails").glob("*.log"))
     snap("sent")
+    snap("mail", Path("sent_emails").resolve().as_uri() + "/")
     page.goto("/accounts/login/")
     fill(username="demo_admin", password=password)
     submit()
     assert page.goto(detail).status == 404
     snap("foreign")
     snap("group", f"/admin/auth/group/{group.pk}/change/")
+    page.goto("/admin/web_experiments/experiment/")
+    snap("owners")
     browser.close()
